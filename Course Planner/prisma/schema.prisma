@@ -1,0 +1,885 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+enum CatalogStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum AcademicUnitType {
+  DIVISION
+  DEPARTMENT
+  COLLEGE
+  PROGRAM
+  OTHER
+}
+
+enum DegreeType {
+  BA
+  BS
+  BM
+  MINOR
+  CERTIFICATE
+}
+
+enum TermSeason {
+  FALL
+  WINTER
+  SPRING
+  SUMMER
+}
+
+enum CourseStatus {
+  ACTIVE
+  INACTIVE
+  RETIRED
+}
+
+enum CourseLevel {
+  LOWER_DIVISION
+  UPPER_DIVISION
+  GRADUATE
+  OTHER
+}
+
+enum SourceType {
+  UNIVERSITY_CATALOG
+  REGISTRAR
+  DEGREE_REQUIREMENTS
+  COURSE_CATALOG
+  CLASS_SCHEDULE
+  DEPARTMENT_PAGE
+  MANUAL_IMPORT
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  VERIFIED
+  NEEDS_REVIEW
+  SUPERSEDED
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum ImportRecordStatus {
+  PENDING
+  IMPORTED
+  SKIPPED
+  FAILED
+}
+
+enum CourseRuleKind {
+  PREREQUISITE
+  COREQUISITE
+  RECOMMENDED_PREPARATION
+  ENROLLMENT_RESTRICTION
+}
+
+enum RuleNodeType {
+  ALL_OF
+  ANY_OF
+  COURSE
+  MINIMUM_CREDITS
+  PLACEMENT
+  INSTRUCTOR_CONSENT
+  PROGRAM_RESTRICTION
+  CLASS_LEVEL
+  OTHER
+}
+
+enum RequirementKind {
+  COURSE
+  EXPRESSION
+  COURSE_COUNT
+  CREDIT_COUNT
+  GPA
+  NON_COURSE
+}
+
+enum RequirementNodeType {
+  ALL_OF
+  ANY_OF
+  N_OF
+  CREDITS_FROM
+  COURSE
+  COURSE_SET
+  NON_COURSE
+}
+
+enum CourseSetMemberKind {
+  INCLUDE
+  EXCLUDE
+}
+
+enum CourseSetRuleKind {
+  INCLUDE
+  EXCLUDE
+}
+
+enum RequirementConstraintKind {
+  MIN_COURSES_FROM_SET
+  MAX_COURSES_FROM_SET
+  MIN_CREDITS_FROM_SET
+  MAX_CREDITS_FROM_SET
+  MINIMUM_GRADE
+  MUTUALLY_EXCLUSIVE
+  NO_DOUBLE_COUNT
+}
+
+enum StudentCourseStatus {
+  COMPLETED
+  IN_PROGRESS
+  PLANNED
+  DROPPED
+  FAILED
+  WITHDRAWN
+}
+
+enum GradeBasis {
+  LETTER
+  PASS_NO_PASS
+  AUDIT
+  OTHER
+}
+
+enum PlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum PlannedCourseStatus {
+  PLANNED
+  ENROLLED
+  REMOVED
+}
+
+enum OfferingStatus {
+  TENTATIVE
+  SCHEDULED
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum SectionComponent {
+  LECTURE
+  LAB
+  DISCUSSION
+  SEMINAR
+  STUDIO
+  FIELD
+  OTHER
+}
+
+enum InstructionMode {
+  IN_PERSON
+  ONLINE
+  HYBRID
+  OTHER
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum AssistantMessageRole {
+  USER
+  ASSISTANT
+  TOOL
+}
+
+enum ToolCallStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  role          UserRole  @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  studentProfile StudentProfile?
+  importJobs     ImportJob[]
+  conversations  AssistantConversation[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refreshToken      String? @db.Text
+  accessToken       String? @db.Text
+  expiresAt         Int?
+  tokenType         String?
+  scope             String?
+  idToken           String? @db.Text
+  sessionState      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model University {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  shortName String
+  website   String
+  timezone  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  catalogs        Catalog[]
+  academicUnits   AcademicUnit[]
+  degreePrograms  DegreeProgram[]
+  courses         Course[]
+  academicTerms   AcademicTerm[]
+  courseSets      CourseSet[]
+  sources         SourceDocument[]
+  studentProfiles StudentProfile[]
+}
+
+model Catalog {
+  id           String        @id @default(cuid())
+  universityId String
+  label        String
+  startsYear   Int
+  endsYear     Int
+  status       CatalogStatus @default(DRAFT)
+  publishedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  university      University             @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  degreePrograms  DegreeProgram[]
+  courseVersions  CourseCatalogVersion[]
+  courseSets      CourseSet[]
+  sources         SourceDocument[]
+  studentProfiles StudentProfile[]
+  importJobs      ImportJob[]
+
+  @@unique([universityId, label])
+  @@index([universityId, status])
+}
+
+model AcademicUnit {
+  id           String           @id @default(cuid())
+  universityId String
+  parentId     String?
+  name         String
+  slug         String
+  code         String?
+  type         AcademicUnitType
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  university     University      @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  parent         AcademicUnit?   @relation("AcademicUnitTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children       AcademicUnit[]  @relation("AcademicUnitTree")
+  degreePrograms DegreeProgram[]
+
+  @@unique([universityId, slug])
+  @@index([universityId, type])
+  @@index([parentId])
+}
+
+model DegreeProgram {
+  id                   String     @id @default(cuid())
+  universityId         String
+  catalogId            String
+  academicUnitId       String?
+  code                 String
+  name                 String
+  degreeType           DegreeType
+  department           String
+  totalCreditsRequired Decimal    @db.Decimal(6, 2)
+  minimumGpa           Decimal?   @db.Decimal(4, 3)
+  active               Boolean    @default(true)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  university        University         @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  catalog           Catalog            @relation(fields: [catalogId], references: [id], onDelete: Restrict)
+  academicUnit      AcademicUnit?      @relation(fields: [academicUnitId], references: [id], onDelete: SetNull)
+  requirementGroups RequirementGroup[]
+  studentProfiles   StudentProfile[]
+  sourceCitations   SourceCitation[]
+
+  @@unique([catalogId, code])
+  @@index([universityId, active])
+  @@index([academicUnitId])
+}
+
+model StudentProfile {
+  id                       String      @id @default(cuid())
+  userId                   String      @unique
+  universityId             String
+  catalogId                String
+  degreeProgramId          String
+  expectedGraduationSeason TermSeason?
+  expectedGraduationYear   Int?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university    University      @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  catalog       Catalog         @relation(fields: [catalogId], references: [id], onDelete: Restrict)
+  degreeProgram DegreeProgram   @relation(fields: [degreeProgramId], references: [id], onDelete: Restrict)
+  courses       StudentCourse[]
+  semesterPlans SemesterPlan[]
+
+  @@index([universityId])
+  @@index([catalogId])
+  @@index([degreeProgramId])
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  universityId String
+  department   String
+  courseNumber String
+  courseCode   String
+  numericLevel Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  university        University             @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  versions          CourseCatalogVersion[]
+  prerequisiteNodes PrerequisiteNode[]
+  requirementNodes  RequirementNode[]
+  courseSetMembers  CourseSetMember[]
+  offerings         CourseOffering[]
+  studentCourses    StudentCourse[]
+  plannedCourses    PlannedCourse[]
+
+  @@unique([universityId, courseCode])
+  @@index([universityId, department])
+  @@index([universityId, numericLevel])
+}
+
+model CourseCatalogVersion {
+  id             String       @id @default(cuid())
+  courseId       String
+  catalogId      String
+  title          String
+  description    String       @db.Text
+  credits        Decimal      @db.Decimal(5, 2)
+  status         CourseStatus @default(ACTIVE)
+  level          CourseLevel
+  repeatable     Boolean      @default(false)
+  maximumCredits Decimal?     @db.Decimal(5, 2)
+  gradingNotes   String?      @db.Text
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  course          Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  catalog         Catalog              @relation(fields: [catalogId], references: [id], onDelete: Restrict)
+  prerequisites   CoursePrerequisite[]
+  sourceCitations SourceCitation[]
+
+  @@unique([courseId, catalogId])
+  @@index([catalogId, status])
+  @@index([catalogId, title])
+}
+
+model CoursePrerequisite {
+  id              String         @id @default(cuid())
+  courseVersionId String
+  kind            CourseRuleKind @default(PREREQUISITE)
+  rawText         String?        @db.Text
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  courseVersion   CourseCatalogVersion @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  nodes           PrerequisiteNode[]
+  sourceCitations SourceCitation[]
+
+  @@unique([courseVersionId, kind])
+}
+
+model PrerequisiteNode {
+  id                String       @id @default(cuid())
+  prerequisiteId    String
+  parentId          String?
+  nodeType          RuleNodeType
+  courseId          String?
+  position          Int          @default(0)
+  minimumGrade      String?
+  concurrentAllowed Boolean      @default(false)
+  label             String?
+  structuredValue   Json?
+
+  prerequisite CoursePrerequisite @relation(fields: [prerequisiteId], references: [id], onDelete: Cascade)
+  parent       PrerequisiteNode?  @relation("PrerequisiteTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children     PrerequisiteNode[] @relation("PrerequisiteTree")
+  course       Course?            @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@index([prerequisiteId, parentId, position])
+  @@index([courseId])
+}
+
+model RequirementGroup {
+  id              String   @id @default(cuid())
+  degreeProgramId String
+  parentId        String?
+  name            String
+  description     String?  @db.Text
+  minimumCredits  Decimal? @db.Decimal(6, 2)
+  minimumCourses  Int?
+  ordering        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  degreeProgram   DegreeProgram      @relation(fields: [degreeProgramId], references: [id], onDelete: Cascade)
+  parent          RequirementGroup?  @relation("RequirementGroupTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children        RequirementGroup[] @relation("RequirementGroupTree")
+  requirements    Requirement[]
+  sourceCitations SourceCitation[]
+
+  @@index([degreeProgramId, ordering])
+  @@index([parentId])
+}
+
+model Requirement {
+  id                 String          @id @default(cuid())
+  requirementGroupId String
+  name               String
+  description        String?         @db.Text
+  kind               RequirementKind
+  minimumCourses     Int?
+  minimumCredits     Decimal?        @db.Decimal(6, 2)
+  minimumGpa         Decimal?        @db.Decimal(4, 3)
+  minimumGrade       String?
+  allowsCourseReuse  Boolean         @default(false)
+  ordering           Int             @default(0)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  requirementGroup RequirementGroup        @relation(fields: [requirementGroupId], references: [id], onDelete: Cascade)
+  nodes            RequirementNode[]
+  constraints      RequirementConstraint[]
+  sourceCitations  SourceCitation[]
+
+  @@index([requirementGroupId, ordering])
+}
+
+model RequirementNode {
+  id               String              @id @default(cuid())
+  requirementId    String
+  parentId         String?
+  nodeType         RequirementNodeType
+  courseId         String?
+  courseSetId      String?
+  position         Int                 @default(0)
+  minimumCount     Int?
+  minimumCredits   Decimal?            @db.Decimal(6, 2)
+  minimumGrade     String?
+  fulfillmentCount Decimal?            @db.Decimal(5, 2)
+  label            String?
+  structuredValue  Json?
+
+  requirement Requirement       @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  parent      RequirementNode?  @relation("RequirementTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    RequirementNode[] @relation("RequirementTree")
+  course      Course?           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  courseSet   CourseSet?        @relation(fields: [courseSetId], references: [id], onDelete: Restrict)
+
+  @@index([requirementId, parentId, position])
+  @@index([courseId])
+  @@index([courseSetId])
+}
+
+model CourseSet {
+  id           String   @id @default(cuid())
+  universityId String
+  catalogId    String
+  code         String
+  name         String
+  description  String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  university       University              @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  catalog          Catalog                 @relation(fields: [catalogId], references: [id], onDelete: Restrict)
+  members          CourseSetMember[]
+  rules            CourseSetRule[]
+  requirementNodes RequirementNode[]
+  constraints      RequirementConstraint[]
+
+  @@unique([catalogId, code])
+  @@index([universityId])
+}
+
+model CourseSetMember {
+  id          String              @id @default(cuid())
+  courseSetId String
+  courseId    String
+  kind        CourseSetMemberKind @default(INCLUDE)
+
+  courseSet CourseSet @relation(fields: [courseSetId], references: [id], onDelete: Cascade)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseSetId, courseId])
+  @@index([courseId])
+}
+
+model CourseSetRule {
+  id                  String            @id @default(cuid())
+  courseSetId         String
+  kind                CourseSetRuleKind @default(INCLUDE)
+  department          String?
+  minimumCourseNumber Int?
+  maximumCourseNumber Int?
+  minimumCredits      Decimal?          @db.Decimal(5, 2)
+  maximumCredits      Decimal?          @db.Decimal(5, 2)
+  notes               String?           @db.Text
+
+  courseSet CourseSet @relation(fields: [courseSetId], references: [id], onDelete: Cascade)
+
+  @@index([courseSetId, kind])
+}
+
+model RequirementConstraint {
+  id            String                    @id @default(cuid())
+  requirementId String
+  courseSetId   String?
+  kind          RequirementConstraintKind
+  threshold     Decimal?                  @db.Decimal(6, 2)
+  label         String?
+  metadata      Json?
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  courseSet   CourseSet?  @relation(fields: [courseSetId], references: [id], onDelete: Restrict)
+
+  @@index([requirementId])
+  @@index([courseSetId])
+}
+
+model AcademicTerm {
+  id           String     @id @default(cuid())
+  universityId String
+  code         String
+  season       TermSeason
+  year         Int
+  startsOn     DateTime?  @db.Date
+  endsOn       DateTime?  @db.Date
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  university University       @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  offerings  CourseOffering[]
+
+  @@unique([universityId, code])
+  @@unique([universityId, season, year])
+}
+
+model CourseOffering {
+  id             String         @id @default(cuid())
+  courseId       String
+  academicTermId String
+  status         OfferingStatus @default(TENTATIVE)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  academicTerm    AcademicTerm     @relation(fields: [academicTermId], references: [id], onDelete: Cascade)
+  sections        CourseSection[]
+  sourceCitations SourceCitation[]
+
+  @@unique([courseId, academicTermId])
+  @@index([academicTermId, status])
+}
+
+model CourseSection {
+  id                String           @id @default(cuid())
+  courseOfferingId  String
+  sectionCode       String
+  externalSectionId String?
+  component         SectionComponent @default(LECTURE)
+  instructor        String?
+  location          String?
+  instructionMode   InstructionMode  @default(IN_PERSON)
+  capacity          Int?
+  seatsAvailable    Int?
+  waitlistAvailable Int?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  courseOffering CourseOffering   @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  meetings       SectionMeeting[]
+  plannedCourses PlannedCourse[]
+
+  @@unique([courseOfferingId, sectionCode])
+  @@index([externalSectionId])
+}
+
+model SectionMeeting {
+  id              String    @id @default(cuid())
+  courseSectionId String
+  dayOfWeek       DayOfWeek
+  startMinute     Int
+  endMinute       Int
+  startsOn        DateTime? @db.Date
+  endsOn          DateTime? @db.Date
+  location        String?
+
+  courseSection CourseSection @relation(fields: [courseSectionId], references: [id], onDelete: Cascade)
+
+  @@index([courseSectionId, dayOfWeek, startMinute])
+}
+
+model StudentCourse {
+  id               String              @id @default(cuid())
+  studentProfileId String
+  courseId         String
+  status           StudentCourseStatus
+  grade            String?
+  gradeBasis       GradeBasis?
+  termSeason       TermSeason?
+  termYear         Int?
+  creditsEarned    Decimal?            @db.Decimal(5, 2)
+  source           String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  course         Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@index([studentProfileId, status])
+  @@index([studentProfileId, courseId])
+}
+
+model SemesterPlan {
+  id               String     @id @default(cuid())
+  studentProfileId String
+  name             String?
+  season           TermSeason
+  year             Int
+  status           PlanStatus @default(DRAFT)
+  maximumCredits   Decimal?   @db.Decimal(5, 2)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  studentProfile StudentProfile  @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  plannedCourses PlannedCourse[]
+
+  @@index([studentProfileId, year, season])
+}
+
+model PlannedCourse {
+  id              String              @id @default(cuid())
+  semesterPlanId  String
+  courseId        String
+  courseSectionId String?
+  status          PlannedCourseStatus @default(PLANNED)
+  position        Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  semesterPlan  SemesterPlan   @relation(fields: [semesterPlanId], references: [id], onDelete: Cascade)
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  courseSection CourseSection? @relation(fields: [courseSectionId], references: [id], onDelete: SetNull)
+
+  @@unique([semesterPlanId, courseId])
+  @@index([courseSectionId])
+}
+
+model SourceDocument {
+  id             String             @id @default(cuid())
+  universityId   String
+  catalogId      String?
+  sourceType     SourceType
+  title          String
+  url            String             @db.Text
+  contentHash    String?
+  status         VerificationStatus @default(UNVERIFIED)
+  lastCheckedAt  DateTime?
+  lastVerifiedAt DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  university University       @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  catalog    Catalog?         @relation(fields: [catalogId], references: [id], onDelete: SetNull)
+  citations  SourceCitation[]
+  importJobs ImportJob[]
+
+  @@index([universityId, sourceType])
+  @@index([catalogId, status])
+}
+
+model SourceCitation {
+  id                   String   @id @default(cuid())
+  sourceDocumentId     String
+  locator              String?
+  excerpt              String?  @db.Text
+  courseVersionId      String?
+  degreeProgramId      String?
+  requirementGroupId   String?
+  requirementId        String?
+  coursePrerequisiteId String?
+  courseOfferingId     String?
+  createdAt            DateTime @default(now())
+
+  sourceDocument     SourceDocument        @relation(fields: [sourceDocumentId], references: [id], onDelete: Cascade)
+  courseVersion      CourseCatalogVersion? @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  degreeProgram      DegreeProgram?        @relation(fields: [degreeProgramId], references: [id], onDelete: Cascade)
+  requirementGroup   RequirementGroup?     @relation(fields: [requirementGroupId], references: [id], onDelete: Cascade)
+  requirement        Requirement?          @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  coursePrerequisite CoursePrerequisite?   @relation(fields: [coursePrerequisiteId], references: [id], onDelete: Cascade)
+  courseOffering     CourseOffering?       @relation(fields: [courseOfferingId], references: [id], onDelete: Cascade)
+  assistantCitations AssistantCitation[]
+
+  @@index([sourceDocumentId])
+  @@index([courseVersionId])
+  @@index([degreeProgramId])
+  @@index([requirementId])
+}
+
+model ImportJob {
+  id               String       @id @default(cuid())
+  catalogId        String?
+  sourceDocumentId String?
+  createdById      String?
+  status           ImportStatus @default(PENDING)
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  errorSummary     String?      @db.Text
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  catalog        Catalog?        @relation(fields: [catalogId], references: [id], onDelete: SetNull)
+  sourceDocument SourceDocument? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  createdBy      User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  records        ImportRecord[]
+
+  @@index([catalogId, status])
+  @@index([sourceDocumentId])
+}
+
+model ImportRecord {
+  id          String             @id @default(cuid())
+  importJobId String
+  externalKey String?
+  recordType  String
+  payload     Json
+  status      ImportRecordStatus @default(PENDING)
+  error       String?            @db.Text
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  importJob ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@index([importJobId, status])
+}
+
+model AssistantConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AssistantMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model AssistantMessage {
+  id             String               @id @default(cuid())
+  conversationId String
+  role           AssistantMessageRole
+  content        String               @db.Text
+  model          String?
+  createdAt      DateTime             @default(now())
+
+  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  toolCalls    AssistantToolCall[]
+  citations    AssistantCitation[]
+
+  @@index([conversationId, createdAt])
+}
+
+model AssistantToolCall {
+  id        String         @id @default(cuid())
+  messageId String
+  toolName  String
+  arguments Json
+  result    Json?
+  status    ToolCallStatus @default(PENDING)
+  error     String?        @db.Text
+  createdAt DateTime       @default(now())
+
+  message AssistantMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, status])
+}
+
+model AssistantCitation {
+  id               String @id @default(cuid())
+  messageId        String
+  sourceCitationId String
+  ordering         Int    @default(0)
+
+  message        AssistantMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  sourceCitation SourceCitation   @relation(fields: [sourceCitationId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, sourceCitationId])
+}

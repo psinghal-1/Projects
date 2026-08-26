@@ -74,4 +74,3 @@ pnpm db:validate
 | `NEXT_PUBLIC_APP_URL` | Public      | Canonical application origin                               |
 
 Secrets must never be committed or exposed through `NEXT_PUBLIC_` variables.
-
